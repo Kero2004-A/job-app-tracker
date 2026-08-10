@@ -42,6 +42,7 @@ export default function Signup() {
       }else{
         // Redirect to the sign-in page after successful sign-up
         router.push("/dashboard");
+        router.refresh();
       }
     } catch (error) {
       setErrorMessage(
@@ -55,7 +56,7 @@ export default function Signup() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       {loading ? (
-        <Loading />
+        <Loading loading={loading} />
       ) : (
         <Card className="w-full max-w-md">
           <CardHeader>
