@@ -2,7 +2,7 @@
 
 import { JobApplication, Column } from "@/lib/models/models.types";
 import { Card, CardContent } from "./ui/card";
-import { Edit2, ExternalLink, MoreVertical, Plus, Trash2 } from "lucide-react";
+import { Edit2, ExternalLink, Loader2, MoreVertical, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +38,10 @@ export default function JobApplicationCard({
   dragHandleProps,
 }: JobApplicationCardProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [movingToColumnId, setMovingToColumnId] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
   const [formData, setFormData] = useState({
     company: job.company,
     position: job.position,
@@ -52,6 +56,8 @@ export default function JobApplicationCard({
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
+    setErrorMessage("");
+    setIsSaving(true);
     try {
       const result = await updateJobApplication(job._id, {
         ...formData,
@@ -63,37 +69,61 @@ export default function JobApplicationCard({
 
       if (!result.error) {
         setIsEditing(false);
+      } else {
+        setErrorMessage(result.error);
       }
     } catch (err) {
-      console.error("Failed to move job application: ", err);
+      setErrorMessage("Failed to update job application");
+      console.error("Failed to update job application: ", err);
+    } finally {
+      setIsSaving(false);
     }
   }
 
   async function handleDelete() {
+    setErrorMessage("");
+    setIsDeleting(true);
     try {
       const result = await deleteJobApplication(job._id);
 
       if (result.error) {
+        setErrorMessage(result.error);
         console.error("Failed to delete job application:", result.error);
       }
     } catch (err) {
-      console.error("Failed to move job application: ", err);
+      setErrorMessage("Failed to delete job application");
+      console.error("Failed to delete job application: ", err);
+    } finally {
+      setIsDeleting(false);
     }
   }
 
   async function handleMove(newColumnId: string) {
+    setErrorMessage("");
+    setMovingToColumnId(newColumnId);
     try {
       const result = await updateJobApplication(job._id, {
         columnId: newColumnId,
       });
+
+      if (result.error) {
+        setErrorMessage(result.error);
+      }
     } catch (err) {
+      setErrorMessage("Failed to move job application");
       console.error("Failed to move job application: ", err);
+    } finally {
+      setMovingToColumnId(null);
     }
   }
+
+  const isMutating = isSaving || isDeleting || movingToColumnId !== null;
+
   return (
     <>
       <Card
-        className="cursor-pointer transition-shadow hover:shadow-lg bg-white group shadow-sm"
+        className="cursor-pointer transition-shadow hover:shadow-lg bg-white group  shadow-sm"
+        aria-busy={isMutating}
         {...dragHandleProps}
       >
         <CardContent className="p-4">
@@ -106,6 +136,11 @@ export default function JobApplicationCard({
               {job.description && (
                 <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
                   {job.description}
+                </p>
+              )}
+               {job.salary && (
+                <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
+                  {job.salary}
                 </p>
               )}
               {job.tags && job.tags.length > 0 && (
@@ -134,12 +169,21 @@ export default function JobApplicationCard({
             <div className="flex items-start gap-1">
               <DropdownMenu>
                 <DropdownMenuTrigger>
-                  <Button variant="ghost" size="icon" className="h-6 w-6">
-                    <MoreVertical className="h-4 w-4" />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    disabled={isMutating}
+                  >
+                    {isMutating ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <MoreVertical className="h-4 w-4" />
+                    )}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                  <DropdownMenuItem disabled={isMutating} onClick={() => setIsEditing(true)}>
                     <Edit2 className="mr-2 h-4 w-4" />
                     Edit
                   </DropdownMenuItem>
@@ -150,24 +194,29 @@ export default function JobApplicationCard({
                         .map((column, key) => (
                           <DropdownMenuItem
                             key={key}
+                            disabled={isMutating}
                             onClick={() => handleMove(column._id)}
                           >
-                            Move to {column.name}
+                            {movingToColumnId === column._id ? "Moving..." : `Move to ${column.name}`}
                           </DropdownMenuItem>
                         ))}
                     </>
                   )}
                   <DropdownMenuItem
                     className="text-destructive"
+                    disabled={isMutating}
                     onClick={() => handleDelete()}
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Delete
+                    {isDeleting ? "Deleting..." : "Delete"}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           </div>
+          {errorMessage && (
+            <p className="mt-2 text-xs text-destructive">{errorMessage}</p>
+          )}
         </CardContent>
       </Card>
 
@@ -185,6 +234,7 @@ export default function JobApplicationCard({
                   <Input
                     id="company"
                     required
+                    disabled={isSaving}
                     value={formData.company}
                     onChange={(e) =>
                       setFormData({ ...formData, company: e.target.value })
@@ -196,6 +246,7 @@ export default function JobApplicationCard({
                   <Input
                     id="position"
                     required
+                    disabled={isSaving}
                     value={formData.position}
                     onChange={(e) =>
                       setFormData({ ...formData, position: e.target.value })
@@ -208,6 +259,7 @@ export default function JobApplicationCard({
                   <Label htmlFor="location">Location</Label>
                   <Input
                     id="location"
+                    disabled={isSaving}
                     value={formData.location}
                     onChange={(e) =>
                       setFormData({ ...formData, location: e.target.value })
@@ -218,6 +270,7 @@ export default function JobApplicationCard({
                   <Label htmlFor="salary">Salary</Label>
                   <Input
                     id="salary"
+                    disabled={isSaving}
                     placeholder="e.g., $100k - $150k"
                     value={formData.salary}
                     onChange={(e) =>
@@ -231,6 +284,7 @@ export default function JobApplicationCard({
                 <Input
                   id="jobUrl"
                   type="url"
+                  disabled={isSaving}
                   placeholder="https://..."
                   value={formData.jobUrl}
                   onChange={(e) =>
@@ -242,6 +296,7 @@ export default function JobApplicationCard({
                 <Label htmlFor="tags">Tags (comma-separated)</Label>
                 <Input
                   id="tags"
+                  disabled={isSaving}
                   placeholder="React, Tailwind, High Pay"
                   value={formData.tags}
                   onChange={(e) =>
@@ -254,6 +309,7 @@ export default function JobApplicationCard({
                 <Textarea
                   id="description"
                   rows={3}
+                  disabled={isSaving}
                   placeholder="Brief description of the role..."
                   value={formData.description}
                   onChange={(e) =>
@@ -266,6 +322,7 @@ export default function JobApplicationCard({
                 <Textarea
                   id="notes"
                   rows={4}
+                  disabled={isSaving}
                   value={formData.notes}
                   onChange={(e) =>
                     setFormData({ ...formData, notes: e.target.value })
@@ -278,11 +335,21 @@ export default function JobApplicationCard({
               <Button
                 type="button"
                 variant="outline"
+                disabled={isSaving}
                 onClick={() => setIsEditing(false)}
               >
                 Cancel
               </Button>
-              <Button type="submit">Save Changes</Button>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

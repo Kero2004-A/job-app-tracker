@@ -15,6 +15,7 @@ import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import React, { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { createJobApplication } from "@/lib/actions/job-applications";
 
 interface CreateJobApplicationDialogProps {
@@ -39,9 +40,13 @@ export default function CreateJobApplicationDialog({
 }: CreateJobApplicationDialogProps) {
   const [open, setOpen] = useState<boolean>(false);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setErrorMessage("");
+    setIsSubmitting(true);
 
     try {
       const result = await createJobApplication({
@@ -58,19 +63,29 @@ export default function CreateJobApplicationDialog({
         setFormData(INITIAL_FORM_DATA);
         setOpen(false);
       } else {
-        console.error("Failed to create job: ", result.error);
+        setErrorMessage(result.error);
       }
     } catch (err) {
+      setErrorMessage("Failed to create job application");
       console.error(err);
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (isSubmitting) return;
+        setOpen(nextOpen);
+      }}
+    >
       <DialogTrigger>
         <Button
           variant="outline"
           className="w-full mb-4 justify-start text-muted-foreground border-dashed border-2 hover:border-solid hover:bg-muted/50"
+          disabled={isSubmitting}
         >
           <Plus className="mr-2 h-4 w-4" />
           Add Job
@@ -89,6 +104,7 @@ export default function CreateJobApplicationDialog({
                 <Input
                   id="company"
                   required
+                  disabled={isSubmitting}
                   value={formData.company}
                   onChange={(e) =>
                     setFormData({ ...formData, company: e.target.value })
@@ -100,6 +116,7 @@ export default function CreateJobApplicationDialog({
                 <Input
                   id="position"
                   required
+                  disabled={isSubmitting}
                   value={formData.position}
                   onChange={(e) =>
                     setFormData({ ...formData, position: e.target.value })
@@ -112,6 +129,7 @@ export default function CreateJobApplicationDialog({
                 <Label htmlFor="location">Location</Label>
                 <Input
                   id="location"
+                  disabled={isSubmitting}
                   value={formData.location}
                   onChange={(e) =>
                     setFormData({ ...formData, location: e.target.value })
@@ -122,6 +140,7 @@ export default function CreateJobApplicationDialog({
                 <Label htmlFor="salary">Salary</Label>
                 <Input
                   id="salary"
+                  disabled={isSubmitting}
                   placeholder="e.g., $100k - $150k"
                   value={formData.salary}
                   onChange={(e) =>
@@ -135,6 +154,7 @@ export default function CreateJobApplicationDialog({
               <Input
                 id="jobUrl"
                 type="url"
+                disabled={isSubmitting}
                 placeholder="https://..."
                 value={formData.jobUrl}
                 onChange={(e) =>
@@ -146,6 +166,7 @@ export default function CreateJobApplicationDialog({
               <Label htmlFor="tags">Tags (comma-separated)</Label>
               <Input
                 id="tags"
+                disabled={isSubmitting}
                 placeholder="React, Tailwind, High Pay"
                 value={formData.tags}
                 onChange={(e) =>
@@ -158,6 +179,7 @@ export default function CreateJobApplicationDialog({
               <Textarea
                 id="description"
                 rows={3}
+                disabled={isSubmitting}
                 placeholder="Brief description of the role..."
                 value={formData.description}
                 onChange={(e) =>
@@ -170,6 +192,7 @@ export default function CreateJobApplicationDialog({
               <Textarea
                 id="notes"
                 rows={4}
+                disabled={isSubmitting}
                 value={formData.notes}
                 onChange={(e) =>
                   setFormData({ ...formData, notes: e.target.value })
@@ -178,15 +201,29 @@ export default function CreateJobApplicationDialog({
             </div>
           </div>
 
+          {errorMessage && (
+            <p className="text-sm text-destructive">{errorMessage}</p>
+          )}
+
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => setOpen(false)}
             >
               Cancel
             </Button>
-            <Button type="submit">Add Application</Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                "Add Application"
+              )}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

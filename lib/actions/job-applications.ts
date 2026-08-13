@@ -93,7 +93,7 @@ export async function createJobApplication(data: JobApplicationData) {
   revalidatePath("/dashboard");
 
   return { data: JSON.parse(JSON.stringify(jobApplication)) };
-}
+} 
 
 export async function updateJobApplication(
   id: string,

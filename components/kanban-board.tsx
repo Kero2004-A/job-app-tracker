@@ -5,8 +5,8 @@ import {
   Award,
   Calendar,
   CheckCircle2,
+  Loader2,
   Mic,
-  MoreHorizontal,
   MoreVertical,
   Trash2,
   XCircle,
@@ -43,7 +43,6 @@ import { useState } from "react";
 
 interface KanbanBoardProps {
   board: Board;
-  userId: string;
 }
 
 interface ColConfig {
@@ -108,14 +107,14 @@ function DroppableColumn({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger>
-             <><Button
+             <Button
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6 text-white hover:bg-white/20"
               >
                 <MoreVertical className="h-4 w-4" />
               </Button>
-              </> 
+              
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem className="text-destructive">
@@ -190,9 +189,9 @@ function SortableJobCard({
   );
 }
 
-export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
+export default function KanbanBoard({ board }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const { columns, moveJob } = useBoard(board);
+  const { columns, moveJob, loading } = useBoard(board);
 
   const sortedColumns = columns?.sort((a, b) => a.order - b.order) || [];
 
@@ -205,10 +204,12 @@ export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
   );
 
   async function handleDragStart(event: DragStartEvent) {
+    if (loading) return;
     setActiveId(event.active.id as string);
   }
 
   async function handleDragEnd(event: DragEndEvent) {
+    if (loading) return;
     const { active, over } = event;
 
     setActiveId(null);
@@ -307,39 +308,50 @@ export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
     .flatMap((col) => col.jobApplications || [])
     .find((job) => job._id === activeId);
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCorners}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-    >
-      <div className="space-y-4">
-        <div className="flex gap-4 overflow-x-auto pb-4">
-          {sortedColumns.map((col, key) => {
-            const config = COLUMN_CONFIG[key] || {
-              color: "bg-gray-500",
-              icon: <Calendar className="h-4 w-4" />,
-            };
-            return (
-              <DroppableColumn
-                key={key}
-                column={col}
-                config={config}
-                boardId={board._id}
-                sortedColumns={sortedColumns}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      <DragOverlay>
-        {activeJob ? (
-          <div className="opacity-50">
-            <JobApplicationCard job={activeJob} columns={sortedColumns} />
+    <div className="relative">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="space-y-4">
+          <div className="flex gap-4 overflow-x-auto pb-4">
+            {sortedColumns.map((col, key) => {
+              const config = COLUMN_CONFIG[key] || {
+                color: "bg-gray-500",
+                icon: <Calendar className="h-4 w-4" />,
+              };
+              return (
+                <DroppableColumn
+                  key={key}
+                  column={col}
+                  config={config}
+                  boardId={board._id}
+                  sortedColumns={sortedColumns}
+                />
+              );
+            })}
           </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+        </div>
+
+        <DragOverlay>
+          {activeJob ? (
+            <div className="opacity-50">
+              <JobApplicationCard job={activeJob} columns={sortedColumns} />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+
+      {loading && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/60 backdrop-blur-[1px]">
+          <div className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm shadow-sm">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Saving board changes...
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

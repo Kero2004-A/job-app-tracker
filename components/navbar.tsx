@@ -36,7 +36,7 @@ const Navbar = async () => {
         {session?.user ? (
           <div className="flex gap-1 items-center cursor-pointer">
             <Link href="/dashboard">
-              <Button variant="ghost" size="lg" className="h-12 px-8 text-lg font-medium">
+              <Button variant="ghost" size="lg" className="h-12 px-8 text-lg font-medium cursor-pointer">
                 Dashboard
               </Button>
             </Link>

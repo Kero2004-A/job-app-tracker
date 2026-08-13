@@ -1,67 +1,51 @@
 import { getServerSession } from "@/lib/auth/auth";
+import connectDB from "@/lib/db";
+import { Board } from "@/lib/models";
 import { redirect } from "next/navigation";
-import connectDB from "../../lib/db";
-import { Board } from "../../lib/models";
 import KanbanBoard from "@/components/kanban-board";
 
-export default async function DashboardPage() {
+async function getBoard(userId: string) {
+  "use cache";
+
+  await connectDB();
+
+  const boardDoc = await Board.findOne({
+    userId: userId,
+    name: "Job Hunt",
+  }).populate({
+    path: "columns",
+    populate: {
+      path: "jobApplications",
+    },
+  });
+
+  if (!boardDoc) return null;
+
+  const board = JSON.parse(JSON.stringify(boardDoc));
+
+  return board;
+}
+
+async function DashboardPage() {
   const session = await getServerSession();
 
   if (!session?.user) {
     redirect("/sign-in");
   }
 
-  await connectDB();
-
-  const board = await Board.findOne({
-    userId: session.user.id,
-    name: "Job Hunt",
-  })
-    .populate("columns")
-    .lean();
-
-  if (!board) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <p>Job board not found.</p>
-      </div>
-    );
-  }
-
-  const serializedBoard = {
-    _id: board._id.toString(),
-    name: board.name,
-    userId: board.userId,
-
-    columns: board.columns.map((column: any) => ({
-      _id: column._id.toString(),
-      name: column.name,
-      boardId: column.boardId.toString(),
-      order: column.order,
-
-      jobApplications: (column.jobApplications ?? []).map(
-        (job: any) => ({
-          ...job,
-          _id: job._id.toString(),
-          columnId: job.columnId?.toString(),
-        })
-      ),
-    })),
-  };
-
-  console.log(serializedBoard);
+  const board = await getBoard(session.user.id);
 
   return (
-    <div className="container mx-auto py-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Job Hunt</h1>
-
-        <p className="text-muted-foreground">
-          Track your job applications
-        </p>
+    <div className="min-h-screen bg-white">
+      <div className="container mx-auto p-6">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-black">Job Hunt</h1>
+          <p className="text-gray-600">Track your job applications</p>
+        </div>
+        <KanbanBoard board={board} />
       </div>
-
-      <KanbanBoard board={serializedBoard} userId={session.user.id} />
     </div>
   );
 }
+
+export default DashboardPage;

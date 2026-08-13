@@ -1,14 +1,30 @@
 "use client";
 
 import { BriefcaseBusiness } from "lucide-react";
+import { cn } from "@/lib/utils";
 
+interface LoadingProps {
+  title?: string;
+  description?: string;
+  className?: string;
+  fullScreen?: boolean;
+}
 
-
-export default function Loading({ loading }: { loading: boolean }) {
-  if (!loading) return null;
+export default function Loading({
+  title = "Loading...",
+  description = "Preparing your job applications",
+  className,
+  fullScreen = true,
+}: LoadingProps) {
 
   return (
-    <div className="flex min-h-75 items-center justify-center bg-background">
+    <div
+      className={cn(
+        "flex items-center justify-center bg-background",
+        fullScreen ? "min-h-screen" : "min-h-52",
+        className
+      )}
+    >
       <div className="flex flex-col items-center gap-4">
         <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
           <BriefcaseBusiness
@@ -18,11 +34,11 @@ export default function Loading({ loading }: { loading: boolean }) {
 
         <div className="text-center">
           <p className="font-semibold text-foreground">
-            Loading...
+            {title}
           </p>
 
           <p className="text-sm text-muted-foreground">
-            Preparing your job applications
+            {description}
           </p>
         </div>
       </div>
